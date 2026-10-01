@@ -1,6 +1,6 @@
 # Club 33
 
-Club 33 est une application de partage d'albums entre amis. Chaque semaine, chaque membre propose un album à écouter. Tout le monde voit les propositions de la semaine, peut écouter sur Deezer ou Spotify, mettre sa propre note sur 10, écrire une review, puis retrouver les anciennes semaines dans l'historique.
+Club 33 est une application de partage d'albums entre amis. Chaque semaine, chaque membre propose un album à écouter. Tout le monde voit les propositions de la semaine, peut écouter sur Deezer ou Spotify, mettre sa propre note sur 10, choisir sa musique preferee, ecrire une review, puis retrouver les anciennes semaines dans l'historique.
 
 ## App en ligne
 
@@ -14,7 +14,7 @@ Le fonctionnement est volontairement simple :
 2. Chaque personne peut proposer un album par semaine.
 3. Les albums de la semaine s'affichent pour tout le monde.
 4. Chacun met sa note indépendamment des autres.
-5. Chacun peut ajouter une review texte avec sa note.
+5. Chacun peut choisir sa musique preferee dans la tracklist Deezer et ajouter une review texte avec sa note.
 6. Les anciennes semaines restent consultables dans l'historique.
 7. Le classement montre qui propose les albums les mieux notés.
 
@@ -55,9 +55,10 @@ Cela veut dire que la note de Cédric ne remplace jamais celle de Côme ou Issa.
 
 Dans l'interface, il est possible de :
 
-- écrire une review avant de cliquer sur une note ;
-- cliquer sur une note pour sauvegarder la note et la review ;
-- modifier la review plus tard avec le bouton `Enregistrer review`.
+- choisir une musique preferee quand la tracklist Deezer est disponible ;
+- ecrire une review avant de cliquer sur une note ;
+- cliquer sur une note pour sauvegarder la note, la musique preferee et la review ;
+- modifier la review ou la musique preferee plus tard avec le bouton `Enregistrer review`.
 
 ## Classement
 
@@ -82,6 +83,7 @@ Si la base Supabase existe déjà, appliquer les migrations dans cet ordre :
 1. [20260909_album_delete.sql](supabase/migrations/20260909_album_delete.sql)
 2. [20260910_leaderboard.sql](supabase/migrations/20260910_leaderboard.sql)
 3. [20260910_rating_reviews.sql](supabase/migrations/20260910_rating_reviews.sql)
+4. [20261001_favorite_tracks.sql](supabase/migrations/20261001_favorite_tracks.sql)
 
 Si aucune donnée importante n'existe encore dans Supabase, le plus simple est d'exécuter d'abord :
 

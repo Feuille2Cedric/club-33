@@ -22,6 +22,8 @@ create table if not exists public.club_ratings (
  member_id bigint not null references public.club_members(id),
  score integer not null check (score between 0 and 10),
  review text not null default '' check (length(review)<=600),
+ favorite_track_id text not null default '' check (length(favorite_track_id)<=80),
+ favorite_track_title text not null default '' check (length(favorite_track_title)<=180),
  primary key(album_id,member_id)
 );
 insert into public.club_members(name) values ('Cédric'),('Côme'),('Issa') on conflict do nothing;
@@ -33,7 +35,7 @@ alter table public.club_albums enable row level security;
 alter table public.club_ratings enable row level security;
 revoke all on public.club_members,public.club_albums,public.club_ratings from anon,authenticated;
 grant select,insert on public.club_members,public.club_albums,public.club_ratings to anon,authenticated;
-grant update(score,review) on public.club_ratings to anon,authenticated;
+grant update(score,review,favorite_track_id,favorite_track_title) on public.club_ratings to anon,authenticated;
 grant usage,select on sequence public.club_members_id_seq,public.club_albums_id_seq to anon,authenticated;
 drop policy if exists club_read_members on public.club_members;
 create policy club_read_members on public.club_members for select to anon,authenticated using(true);
@@ -55,7 +57,7 @@ language sql stable security invoker set search_path = '' as $$
  select jsonb_build_object(
  'members',(select coalesce(jsonb_agg(to_jsonb(m) order by m.id),'[]'::jsonb) from public.club_members m),
  'albums',(select coalesce(jsonb_agg(to_jsonb(a)||jsonb_build_object('ratings',
-   (select coalesce(jsonb_agg(jsonb_build_object('member_id',r.member_id,'score',r.score,'review',r.review) order by r.member_id),'[]'::jsonb)
+   (select coalesce(jsonb_agg(jsonb_build_object('member_id',r.member_id,'score',r.score,'review',r.review,'favorite_track_id',r.favorite_track_id,'favorite_track_title',r.favorite_track_title) order by r.member_id),'[]'::jsonb)
     from public.club_ratings r where r.album_id=a.id)) order by a.member_id),'[]'::jsonb)
    from public.club_albums a where a.week=selected_week),
  'history',(select coalesce(jsonb_agg(to_jsonb(h) order by h.week desc),'[]'::jsonb) from (
@@ -73,14 +75,15 @@ $$;
 revoke all on function public.club_week(date) from public;
 grant execute on function public.club_week(date) to anon,authenticated;
 drop function if exists public.club_rate(bigint,bigint,integer);
-create or replace function public.club_rate(selected_album bigint, selected_member bigint, new_score integer, new_review text default '')
+drop function if exists public.club_rate(bigint,bigint,integer,text);
+create or replace function public.club_rate(selected_album bigint, selected_member bigint, new_score integer, new_review text default '', new_favorite_track_id text default '', new_favorite_track_title text default '')
 returns void language sql security invoker set search_path = '' as $$
- insert into public.club_ratings(album_id,member_id,score,review)
- values(selected_album,selected_member,new_score,left(coalesce(new_review,''),600))
- on conflict(album_id,member_id) do update set score=excluded.score, review=excluded.review;
+ insert into public.club_ratings(album_id,member_id,score,review,favorite_track_id,favorite_track_title)
+ values(selected_album,selected_member,new_score,left(coalesce(new_review,''),600),left(coalesce(new_favorite_track_id,''),80),left(coalesce(new_favorite_track_title,''),180))
+ on conflict(album_id,member_id) do update set score=excluded.score, review=excluded.review, favorite_track_id=excluded.favorite_track_id, favorite_track_title=excluded.favorite_track_title;
 $$;
-revoke all on function public.club_rate(bigint,bigint,integer,text) from public;
-grant execute on function public.club_rate(bigint,bigint,integer,text) to anon,authenticated;
+revoke all on function public.club_rate(bigint,bigint,integer,text,text,text) from public;
+grant execute on function public.club_rate(bigint,bigint,integer,text,text,text) to anon,authenticated;
 commit;
 
 -- Run in SQL Editor to add deletion without changing existing data.

@@ -7,7 +7,7 @@ let member = null;
 try { member = Number(sessionStorage.getItem('club33-profile')) || null; } catch {}
 let state = { members: [], albums: [], history: [], leaderboard: [] };
 let requestId = 0, toastTimer, searchTimer, searchController, searchVersion = 0;
-let searchResults = [], deleteTarget = null, historyLimit = 12, coversLimit = 8, previewsLoading = false;
+let searchResults = [], deleteTarget = null, historyLimit = 12, coversLimit = 8, previewsLoading = false, tracksLoading = false;
 const previews = new Map();
 const trashIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7M14 10v7"/></svg>';
 const spotifyIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><g fill="none" stroke="white" stroke-width="1.7" stroke-linecap="round"><path d="M6 9c4-1.4 8-1 12 1M7 12c3-1 7-.6 10 1M8 15c2-.5 5-.2 8 1"/></g></svg>';
@@ -48,6 +48,37 @@ function coverImage(album, extra = '') {
   return src ? `<img src="${esc(src)}" data-fallback="${esc(album.cover_url)}" alt="Pochette de ${esc(album.title)}" loading="lazy" decoding="async" ${extra}>` : '<div class="cover-placeholder" aria-hidden="true"><span>✳</span></div>';
 }
 
+function favoriteTrackUi(album, mine, deezerUrl) {
+  const currentTitle = mine?.favorite_track_title || '';
+  const currentId = mine?.favorite_track_id || '';
+  const saved = currentTitle ? `<p class="favorite-current">Preferee actuelle : <strong>${esc(currentTitle)}</strong></p>` : '';
+  const source = deezerUrl ? 'Chargement des pistes Deezer...' : 'Pistes indisponibles : choisis un album depuis Deezer pour afficher la tracklist.';
+  return `<div class="favorite-track" data-track-list="${album.id}" data-deezer-url="${esc(deezerUrl || '')}" data-current-track-id="${esc(currentId)}" data-current-track-title="${esc(currentTitle)}"><div class="favorite-heading"><span>Musique preferee</span><small>optionnel</small></div>${saved}<div class="track-options"><p>${source}</p></div></div>`;
+}
+function ratingPayload(albumId, score) {
+  const selected = document.querySelector(`[name="favorite-track-${albumId}"]:checked`);
+  return {member_id:member, album_id:albumId, score, review:document.querySelector(`[data-review="${albumId}"]`)?.value || '', favorite_track_id:selected?.value || '', favorite_track_title:selected?.dataset.title || ''};
+}
+async function loadTrackLists() {
+  if (tracksLoading) return;
+  const targets = [...document.querySelectorAll('[data-track-list]')].filter(el => el.dataset.deezerUrl && !el.dataset.loaded);
+  if (!targets.length) return;
+  tracksLoading = true;
+  for (const el of targets) {
+    el.dataset.loaded = '1';
+    const albumId = Number(el.dataset.trackList), currentId = el.dataset.currentTrackId, currentTitle = el.dataset.currentTrackTitle;
+    try {
+      const data = await clubApi('/api/tracks?url=' + encodeURIComponent(el.dataset.deezerUrl));
+      const tracks = data.tracks || [];
+      const options = el.querySelector('.track-options');
+      options.innerHTML = tracks.length ? ['<label class="track-option empty"><input type="radio" name="favorite-track-'+albumId+'" value="" data-title="" '+(!currentId&&!currentTitle?'checked':'')+'> <span>Aucune preferee</span></label>', ...tracks.map((track,index) => `<label class="track-option"><input type="radio" name="favorite-track-${albumId}" value="${esc(track.id)}" data-title="${esc(track.title)}" ${track.id===currentId || (!currentId && track.title===currentTitle) ? 'checked' : ''}> <span>${String(index+1).padStart(2,'0')}. ${esc(track.title)}</span></label>`)].join('') : '<p>Aucune piste trouvee sur Deezer.</p>';
+    } catch (error) {
+      el.querySelector('.track-options').innerHTML = `<p>${esc(error.message)}</p>`;
+    }
+  }
+  tracksLoading = false;
+}
+
 function renderAlbum(album, index) {
   const author = state.members.find(m => m.id === album.member_id);
   const own = album.member_id === member;
@@ -66,9 +97,10 @@ function renderAlbum(album, index) {
     <div class="platforms"><a class="spotify-link" href="${esc(spotify)}" target="_blank" rel="noopener noreferrer" aria-label="${album.spotify_url ? 'Écouter' : 'Rechercher'} ${esc(album.title)} sur Spotify">${spotifyIcon}${album.spotify_url ? 'Spotify' : 'Spotify · rechercher'} ↗</a><a class="deezer-link" href="${esc(deezer)}" target="_blank" rel="noopener noreferrer" aria-label="${directDeezer ? 'Écouter' : 'Rechercher'} ${esc(album.title)} sur Deezer">${deezerIcon}${directDeezer ? 'Deezer' : 'Deezer · rechercher'} ↗</a></div>
     <div class="rating"><div class="rating-heading"><span>Ta note · ${esc(me?.name || '')}</span><span class="personal-score">${mine ? `${mine.score} / 10` : 'À toi d’écouter'}</span></div>
     <div class="scores" role="group" aria-label="Note de ${esc(me?.name || '')} pour ${esc(album.title)}">${Array.from({length:11},(_,n) => `<button data-album="${album.id}" data-score="${n}" class="${mine?.score === n ? 'selected' : ''}" aria-pressed="${mine?.score === n}" aria-label="${n} sur 10">${n}</button>`).join('')}</div>
+    ${favoriteTrackUi(album,mine,directDeezer)}
     <label class="review-box">Ta review<textarea data-review="${album.id}" maxlength="600" rows="3" placeholder="Ton avis sur l’album...">${esc(myReview)}</textarea></label>
     <button class="save-review" data-save-rating="${album.id}" ${mine ? '' : 'disabled'}>${mine ? 'Enregistrer review' : 'Choisis une note d’abord'}</button>
-    <div class="reviews" aria-label="Reviews individuelles">${album.ratings.filter(r => r.review).map(r => { const voter = state.members.find(m => m.id === r.member_id); return `<blockquote class="review-chip ${r.member_id === member ? 'mine' : ''}"><strong>${esc(voter?.name || '')} · ${r.score}/10</strong><p>${esc(r.review)}</p></blockquote>`; }).join('')}</div>
+    <div class="reviews" aria-label="Reviews individuelles">${album.ratings.filter(r => r.review).map(r => { const voter = state.members.find(m => m.id === r.member_id); return `<blockquote class="review-chip ${r.member_id === member ? 'mine' : ''}"><strong>${esc(voter?.name || '')} · ${r.score}/10${r.favorite_track_title ? ' · favorite: ' + esc(r.favorite_track_title) : ''}</strong><p>${esc(r.review)}</p></blockquote>`; }).join('')}</div>
     <div class="votes" aria-label="Notes individuelles">${state.members.map(m => { const rating = album.ratings.find(r => r.member_id === m.id); return `<span class="vote-chip ${m.id === member ? 'mine' : ''}" data-voter="${m.id}">${esc(m.name)} <b>${rating ? rating.score : '—'}</b></span>`; }).join('')}</div></div></div>
     <div class="rating-footer"><span class="average-label"><b>${average}</b><small>/10</small> · moyenne du club</span>${own ? `<button class="delete-album" data-delete="${album.id}" aria-label="Supprimer ma proposition ${esc(album.title)}">${trashIcon} Retirer</button>` : `<span class="rating-count">${album.ratings.length} note${album.ratings.length > 1 ? 's' : ''}</span>`}</div></article>`;
 }
@@ -109,6 +141,7 @@ function render() {
   $('#my-proposal-status').textContent = hasProposal ? 'Ton album est sur la platine.' : 'Un disque qui mérite d’être partagé.';
   if (page === 'week') {
     $('#albums').innerHTML = state.albums.map(renderAlbum).join('');
+    loadTrackLists();
     if (!hasProposal) $('#albums').insertAdjacentHTML('beforeend', `<div class="empty-card"><img src="./favicon.svg" alt=""><h2>Et toi, tu nous fais<br>écouter quoi ?</h2><p>Un coup de cœur, un classique ou une découverte. La prochaine piste est à toi.</p><button data-add-album>+ Proposer mon album</button></div>`);
   } else if (historyPage) { renderHistory(); loadPreviews(); }
   else if (coversPage) { renderCovers(); loadCoverWeeks(); }
@@ -246,17 +279,15 @@ $('#albums').onclick = async e => {
     const album = state.albums.find(a => a.id === albumId);
     const mine = album?.ratings.find(r => r.member_id === member);
     if (!mine) return;
-    const review = document.querySelector(`[data-review="${albumId}"]`)?.value || '';
     saveReview.disabled = true;
-    try { await clubApi('/api/rating',{member_id:member,album_id:albumId,score:mine.score,review}); await refresh(true); toast('Review enregistrée.'); }
+    try { await clubApi('/api/rating',ratingPayload(albumId,mine.score)); await refresh(true); toast('Review enregistrée.'); }
     catch (error) { toast(error.message); } finally { saveReview.disabled = false; }
     return;
   }
   const button = e.target.closest('[data-score]'); if (!button || member === null) return;
   const voter = member, albumId = Number(button.dataset.album), score = Number(button.dataset.score);
-  const review = document.querySelector(`[data-review="${albumId}"]`)?.value || '';
   const buttons = button.closest('.scores').querySelectorAll('button'); buttons.forEach(b => b.disabled = true);
-  try { await clubApi('/api/rating',{member_id:voter,album_id:albumId,score,review}); await refresh(true); }
+  try { await clubApi('/api/rating',ratingPayload(albumId,score)); await refresh(true); }
   catch (error) { toast(error.message); } finally { buttons.forEach(b => b.disabled = false); }
 };
 $('#delete-form').onsubmit = async e => {

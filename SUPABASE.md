@@ -75,3 +75,9 @@ La base locale `club33.sqlite3` reste sur le PC et n’est jamais publiée dans 
 ## Coût
 
 Rester sur les plans gratuits GitHub et Supabase. Le plan gratuit Supabase comporte des quotas et peut mettre en pause les projets peu actifs ; si cela arrive, réactiver le projet dans le tableau de bord. Voir https://supabase.com/pricing pour les conditions en vigueur.
+
+## Migration musique preferee
+
+Si ta base existait avant l'ajout des tracklists, ouvre **SQL Editor** et execute [20261001_favorite_tracks.sql](supabase/migrations/20261001_favorite_tracks.sql). Elle ajoute les champs `favorite_track_id` et `favorite_track_title` aux notes, puis met a jour `club_week` et `club_rate`.
+
+Sans cette migration, l'interface peut afficher les pistes Deezer, mais Supabase refusera l'enregistrement de la musique preferee.
