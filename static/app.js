@@ -91,11 +91,11 @@ function renderAlbum(album, index) {
   const directDeezer = album.deezer_url || (album.link?.startsWith('https://www.deezer.com/') ? album.link : '');
   const deezer = directDeezer || 'https://www.deezer.com/search/' + query + '/album';
   return `<article class="card" data-card="${album.id}" style="animation-delay:${index * 40}ms">
-    <div class="card-top"><div class="proposer">${author ? avatar(author) : ''}<span>${esc(author?.name || '')}${own ? '<small>TOI</small>' : ''}</span></div><span class="card-number">FACE ${String(index+1).padStart(2,'0')}</span></div>
+    <div class="card-top"><div class="proposer"${author ? ` style="--tint:${tint(author.id)}"` : ''}>${author ? avatar(author) : ''}<span>${esc(author?.name || '')}${own ? '<small>TOI</small>' : ''}</span></div><span class="card-number">FACE ${String(index+1).padStart(2,'0')}</span></div>
     <div class="cover">${coverImage(album)}</div>
     <div class="card-body"><div class="album-info"><h2>${esc(album.title)}</h2><p class="artist">${esc(album.artist)}</p></div>
     <div class="platforms"><a class="spotify-link" href="${esc(spotify)}" target="_blank" rel="noopener noreferrer" aria-label="${album.spotify_url ? 'Écouter' : 'Rechercher'} ${esc(album.title)} sur Spotify">${spotifyIcon}${album.spotify_url ? 'Spotify' : 'Spotify · rechercher'} ↗</a><a class="deezer-link" href="${esc(deezer)}" target="_blank" rel="noopener noreferrer" aria-label="${directDeezer ? 'Écouter' : 'Rechercher'} ${esc(album.title)} sur Deezer">${deezerIcon}${directDeezer ? 'Deezer' : 'Deezer · rechercher'} ↗</a></div>
-    <div class="rating"><div class="rating-heading"><span>Ta note · ${esc(me?.name || '')}</span><span class="personal-score">${mine ? `${mine.score} / 10` : 'À toi d’écouter'}</span></div>
+    <div class="rating"><div class="rating-heading"><span>Ta note · ${esc(me?.name || '')}</span><span class="personal-score${mine ? ' has-score' : ''}">${mine ? `${mine.score} / 10` : 'À toi d’écouter'}</span></div>
     <div class="scores" role="group" aria-label="Note de ${esc(me?.name || '')} pour ${esc(album.title)}">${Array.from({length:11},(_,n) => `<button data-album="${album.id}" data-score="${n}" class="${mine?.score === n ? 'selected' : ''}" aria-pressed="${mine?.score === n}" aria-label="${n} sur 10">${n}</button>`).join('')}</div>
     ${favoriteTrackUi(album,mine,directDeezer)}
     <label class="review-box">Ta review<textarea data-review="${album.id}" maxlength="600" rows="3" placeholder="Ton avis sur l’album...">${esc(myReview)}</textarea></label>
